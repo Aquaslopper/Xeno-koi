@@ -459,7 +459,7 @@ static int s_crt_textures_wanted = -1;   /* -1 forces a sync on the first frame 
 /* One map folder per slot, indexed by the TABLE_DESIGN_* ids in storage.h. Slot 0 is the
    CRT table and has no files. The order here MUST match storage.h. */
 static const char *const k_table_map_dirs[BOARD_TABLE_SLOTS] = {
-    NULL, "city", "castle", "hole", "arctic", "harvest", "face", "realm"
+    NULL, "city", "castle", "hole", "arctic", "harvest", "face", "realm", "deus"
 };
 typedef char board_table_slots_match_storage_h[(TABLE_DESIGN_COUNT <= BOARD_TABLE_SLOTS) ? 1 : -1];
 
@@ -475,7 +475,7 @@ static const float k_bezel_cav[BOARD_TABLE_SLOTS][3] = {
     {  49.5f,  67.0f, 122.0f },   /* ARCTIC  */
     {  49.5f,  67.0f, 122.0f },   /* HARVEST */
     {  49.5f,  67.0f, 122.0f },   /* FACE    */
-    {  49.5f,  67.0f, 122.0f }    /* REALM   */
+    {  49.5f,  67.0f, 122.0f },   /* REALM   */
     {  49.5f,  67.0f, 122.0f }    /* DEUS    */
 };
 
@@ -1250,7 +1250,8 @@ void board_draw_table(const BoardAssets *ba, const GameState *g, const AnimState
     }
 
     s_table_selected = settings.table_design;
-    if (s_table_selected < 0 || s_table_selected >= BOARD_TABLE_SLOTS) s_table_selected = 0;
+    if (s_table_selected < 0 || s_table_selected >= TABLE_DESIGN_COUNT) s_table_selected = 0;
+    if (settings.difficulty == DIFFICULTY_DEUS && s_table_ready[BOARD_TABLE_DEUS]) s_table_selected = BOARD_TABLE_DEUS;   /* DEUS bezel + overlay: Deus mode only */
 
     /* 1. Background with depth fog and a localized normal-map light */
     if (ba->has_fog_shader) {
