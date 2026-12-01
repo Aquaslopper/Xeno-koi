@@ -1,4 +1,5 @@
 #include "ui_table_glow.h"
+#include "ui_board.h"      /* BOARD_TABLE_SLOTS / BOARD_TABLE_DEUS: the Deus-mode-only slot */
 #include "ui_light_preset.h"
 #include "ui_theme.h"
 #include "storage.h"
@@ -26,7 +27,7 @@
    0..1: below cutoff stays unlit; the next 0.10 fades smoothly into light.
    Castle 0.30 is a first-pass value for owner review; Realm stays unchanged.
    The selected normal/CRT artwork uses the same table-specific setting. */
-static const float k_table_dark_cutoff[TABLE_DESIGN_COUNT] = {
+static const float k_table_dark_cutoff[BOARD_TABLE_SLOTS] = {
     [TABLE_DESIGN_CRT]     = 0.18f, /* no overlay; not drawn */
     [TABLE_DESIGN_CITY]    = 0.20f,
     [TABLE_DESIGN_CASTLE]  = 0.30f,
@@ -34,7 +35,8 @@ static const float k_table_dark_cutoff[TABLE_DESIGN_COUNT] = {
     [TABLE_DESIGN_ARCTIC]  = 0.25f,
     [TABLE_DESIGN_HARVEST] = 0.25f,
     [TABLE_DESIGN_FACE]    = 0.23f,
-    [TABLE_DESIGN_REALM]   = 0.21f
+    [TABLE_DESIGN_REALM]   = 0.21f,
+    [BOARD_TABLE_DEUS]     = 0.25f  /* Deus mode only; first-pass value for owner review */
 };
 
 static Shader s_shader;
@@ -312,7 +314,7 @@ void table_glow_draw(Texture2D overlay, float dt, int table_design) {
         }
     }
     if (s_shader.id <= 0 || s_phase_loc < 0 || s_cutoff_loc < 0 || s_shape_loc < 0 || s_relief_loc < 0) return;
-    if (table_design < 0 || table_design >= TABLE_DESIGN_COUNT) return;
+    if (table_design < 0 || table_design >= BOARD_TABLE_SLOTS) return;
     SetShaderValue(s_shader, s_cutoff_loc, &k_table_dark_cutoff[table_design],
                    SHADER_UNIFORM_FLOAT);
     (void)dt; /* Visual motion follows elapsed time, not gameplay/frame-delta gates. */

@@ -12,7 +12,8 @@
    every card). Slot = the TABLE_DESIGN_* id in storage.h; slot 0 is the CRT table, which
    has no files. Every slot loads its OWN pair, so editing one map's overlay.png changes
    that map only. */
-#define BOARD_TABLE_SLOTS 8
+#define BOARD_TABLE_SLOTS 9     /* 0..7 = TABLE_DESIGN_*; 8 = DEUS, Deus mode only, never selectable */
+#define BOARD_TABLE_DEUS   8
 
 typedef struct {
     Texture2D overlay;
