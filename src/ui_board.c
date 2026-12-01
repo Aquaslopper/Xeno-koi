@@ -476,6 +476,7 @@ static const float k_bezel_cav[BOARD_TABLE_SLOTS][3] = {
     {  49.5f,  67.0f, 122.0f },   /* HARVEST */
     {  49.5f,  67.0f, 122.0f },   /* FACE    */
     {  49.5f,  67.0f, 122.0f }    /* REALM   */
+    {  49.5f,  67.0f, 122.0f }    /* DEUS    */
 };
 
 static const char* get_path(const char* sub) {
