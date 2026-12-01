@@ -36,6 +36,7 @@ static const float k_table_dark_cutoff[TABLE_DESIGN_COUNT] = {
     [TABLE_DESIGN_FACE]    = 0.23f,
     [TABLE_DESIGN_REALM]   = 0.21f
 };
+static const float k_deus_dark_cutoff = 0.30f;
 
 static Shader s_shader;
 static Shader s_blur_shader;
@@ -282,7 +283,7 @@ static void table_glow_bloom(Texture2D overlay, Color tint) {
     EndBlendMode();
 }
 
-void table_glow_draw(Texture2D overlay, float dt, int table_design) {
+static void table_glow_draw_cutoff(Texture2D overlay, float dt, float dark_cutoff) {
     if (overlay.id <= 0 || overlay.width <= 0 || overlay.height <= 0) return;
     if (!s_attempted) {
         s_attempted = 1;
@@ -312,9 +313,7 @@ void table_glow_draw(Texture2D overlay, float dt, int table_design) {
         }
     }
     if (s_shader.id <= 0 || s_phase_loc < 0 || s_cutoff_loc < 0 || s_shape_loc < 0 || s_relief_loc < 0) return;
-    if (table_design < 0 || table_design >= TABLE_DESIGN_COUNT) return;
-    SetShaderValue(s_shader, s_cutoff_loc, &k_table_dark_cutoff[table_design],
-                   SHADER_UNIFORM_FLOAT);
+    SetShaderValue(s_shader, s_cutoff_loc, &dark_cutoff, SHADER_UNIFORM_FLOAT);
     (void)dt; /* Visual motion follows elapsed time, not gameplay/frame-delta gates. */
     const LightPreset *p = light_preset_current();
     /* Compute paths on CPU in double precision: no random jumps or shader-clock
@@ -375,6 +374,15 @@ void table_glow_draw(Texture2D overlay, float dt, int table_design) {
     DrawTexture(overlay, 0, 0, tint);
     EndShaderMode();
     EndBlendMode();
+}
+
+void table_glow_draw(Texture2D overlay, float dt, int table_design) {
+    if (table_design < 0 || table_design >= TABLE_DESIGN_COUNT) return;
+    table_glow_draw_cutoff(overlay, dt, k_table_dark_cutoff[table_design]);
+}
+
+void table_glow_draw_deus(Texture2D overlay, float dt) {
+    table_glow_draw_cutoff(overlay, dt, k_deus_dark_cutoff);
 }
 
 void table_glow_unload(void) {

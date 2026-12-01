@@ -1331,6 +1331,7 @@ void board_draw_table(const BoardAssets *ba, const GameState *g, const AnimState
        CRT fills/hairlines they'd otherwise sit in are gated off while it is active. */
     if (s_deus_skin_active && ba->deus_skin.overlay.id > 0) {
         DrawTexture(ba->deus_skin.overlay, 0, 0, WHITE);
+        table_glow_draw_deus(ba->deus_skin.overlay, frame_dt);
     } else if (board_table_skin_active() && ba->table_skins[s_table_selected].overlay.id > 0) {
         board_sync_crt_textures();
         const bool crt = (settings.crt_tables != 0 && s_table_overlay_crt[s_table_selected].id > 0);

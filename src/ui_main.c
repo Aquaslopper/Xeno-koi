@@ -1015,7 +1015,9 @@ static void update_draw_frame(void) {
     int ac_table = in_game && plexus_action_card_is_active();
     int ac_paused = is_paused || plexus_tutorial_panel_open();
     action_card_sync_music(&audio, ac_table, ac_paused, transition_alpha, dt);
-    table_glow_sync_music(&audio, in_game && settings.table_design != TABLE_DESIGN_CRT,
+    table_glow_sync_music(&audio,
+                           in_game && (settings.table_design != TABLE_DESIGN_CRT ||
+                                       settings.difficulty == DIFFICULTY_DEUS),
                            ac_paused, transition_alpha, dt);
 
     if (saved_timer > 0.0f) saved_timer -= dt;
