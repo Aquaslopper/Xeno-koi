@@ -28,6 +28,7 @@ typedef struct {
     Texture2D coin_silver;
     Texture2D coin_bronze;
     TableSkin table_skins[BOARD_TABLE_SLOTS];   /* assets/maps/<name>/, indexed by TABLE_DESIGN_* */
+    TableSkin deus_skin;                        /* DEUS mode only (assets/maps/deus/) */
     Texture2D bgs[8];
     Texture2D bg_normals[8];
     int current_bg;

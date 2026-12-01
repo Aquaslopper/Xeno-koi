@@ -438,6 +438,10 @@ static int s_table_selected = 0;   /* settings.table_design, refreshed per table
    const BoardAssets, and the headless UI tests link them without loading any assets. */
 static int s_table_ready[BOARD_TABLE_SLOTS] = { 0 };
 static Texture2D s_table_bezel[BOARD_TABLE_SLOTS];
+static int s_deus_skin_active = 0;
+static int s_deus_skin_ready = 0;
+static Texture2D s_deus_bezel = { 0 };
+static const float k_deus_bezel_cav[3] = { 47.0f, 67.5f, 123.0f };
 static Shader s_bezel_shine_shader = { 0 };
 static int s_bezel_shine_phase_loc = -1;
 static float s_bezel_phase_acc[2] = { 0.0f, 0.0f };
@@ -595,6 +599,25 @@ void board_load_assets(BoardAssets *ba) {
         TraceLog(LOG_INFO, "TABLE SKIN %d (%s): %s", i, k_table_map_dirs[i],
                  ts->ready ? "ready" : "missing assets/maps folder files");
     }
+    {
+        TableSkin *ds = &ba->deus_skin;
+        ds->overlay = LoadTexture(get_path("assets/maps/deus/overlay.png"));
+        if (ds->overlay.id > 0) {
+            GenTextureMipmaps(&ds->overlay);
+            SetTextureFilter(ds->overlay, TEXTURE_FILTER_TRILINEAR);
+        }
+        ds->bezel = LoadTexture(get_path("assets/maps/deus/bezel.png"));
+        if (ds->bezel.id > 0) {
+            GenTextureMipmaps(&ds->bezel);
+            SetTextureFilter(ds->bezel, TEXTURE_FILTER_TRILINEAR);
+            SetTextureWrap(ds->bezel, TEXTURE_WRAP_CLAMP);
+        }
+        s_deus_bezel = ds->bezel;
+        ds->ready = (ds->overlay.id > 0 && ds->bezel.id > 0);
+        s_deus_skin_ready = ds->ready;
+        TraceLog(LOG_INFO, "TABLE SKIN DEUS (deus): %s",
+                 ds->ready ? "ready" : "missing assets/maps/deus files");
+    }
     s_bezel_shine_shader = LoadShaderFromMemory(0, k_bezel_shine_fs);
     s_bezel_shine_phase_loc = (s_bezel_shine_shader.id > 0)
         ? GetShaderLocation(s_bezel_shine_shader, "u_phase") : -1;
@@ -669,6 +692,14 @@ void board_unload_assets(BoardAssets *ba) {
         s_table_bezel[i] = (Texture2D){ 0 };
         s_table_ready[i] = 0;
     }
+    if (ba->deus_skin.overlay.id > 0) UnloadTexture(ba->deus_skin.overlay);
+    if (ba->deus_skin.bezel.id > 0) UnloadTexture(ba->deus_skin.bezel);
+    ba->deus_skin.overlay.id = 0;
+    ba->deus_skin.bezel.id = 0;
+    ba->deus_skin.ready = 0;
+    s_deus_bezel = (Texture2D){ 0 };
+    s_deus_skin_ready = 0;
+    s_deus_skin_active = 0;
     if (s_bezel_shine_shader.id > 0) {
         UnloadShader(s_bezel_shine_shader);
         s_bezel_shine_shader = (Shader){ 0 };
@@ -687,7 +718,7 @@ int board_table_skin_active(void) {
     /* Reads no globals on purpose: board_draw_table refreshes the selection flag each
        frame, so the headless UI tests can link the sidebar/card paths (which consult
        this) without stubbing the game's settings global. */
-    return s_table_skin_ready() && s_table_selected > 0 && s_table_selected < BOARD_TABLE_SLOTS;
+    return s_deus_skin_active || (s_table_skin_ready() && s_table_selected > 0 && s_table_selected < BOARD_TABLE_SLOTS);
 }
 
 void board_set_table_bezel_muted(int muted) { s_bezel_muted = muted; }
@@ -963,14 +994,26 @@ void board_draw_card_shimmer(Rectangle dest, float shimmer_val) {
 
 static void board_draw_table_bezel(const BoardAssets *ba, Rectangle dest) {
     if (s_bezel_muted || !board_table_skin_active()) return;
-    const TableSkin *ts = &ba->table_skins[s_table_selected];
-    board_sync_crt_textures();
-    Texture2D bez = (settings.crt_tables != 0 && s_table_bezel_crt[s_table_selected].id > 0)
-                    ? s_table_bezel_crt[s_table_selected] : ts->bezel;
-    float cav_cx = k_bezel_cav[s_table_selected][0];
-    float cav_cy = k_bezel_cav[s_table_selected][1];
-    float cav_h = k_bezel_cav[s_table_selected][2];
-    if (!ts->ready || bez.id <= 0 || cav_h <= 1.0f) return;
+    Texture2D bez;
+    float cav_cx, cav_cy, cav_h;
+    int ready;
+    if (s_deus_skin_active) {
+        bez = ba->deus_skin.bezel;
+        cav_cx = k_deus_bezel_cav[0];
+        cav_cy = k_deus_bezel_cav[1];
+        cav_h = k_deus_bezel_cav[2];
+        ready = ba->deus_skin.ready;
+    } else {
+        const TableSkin *ts = &ba->table_skins[s_table_selected];
+        board_sync_crt_textures();
+        bez = (settings.crt_tables != 0 && s_table_bezel_crt[s_table_selected].id > 0)
+              ? s_table_bezel_crt[s_table_selected] : ts->bezel;
+        cav_cx = k_bezel_cav[s_table_selected][0];
+        cav_cy = k_bezel_cav[s_table_selected][1];
+        cav_h = k_bezel_cav[s_table_selected][2];
+        ready = ts->ready;
+    }
+    if (!ready || bez.id <= 0 || cav_h <= 1.0f) return;
     if (dest.width <= 0.0f || dest.height < 60.0f) return;
     float s = (dest.height * TABLE_BEZEL_RATIO) / cav_h;
     float squeeze = dest.width / (dest.height * 0.615f);   /* 1.0 at rest, <1 mid-flip */
@@ -1020,11 +1063,20 @@ static void board_draw_table_bezel_shine(Rectangle dest, float pulse_alpha) {
         return;
     }
     /* Same frame the card was drawn with, so the glint follows the CRT bake too. */
-    Texture2D bez = (settings.crt_tables != 0 && s_table_bezel_crt[s_table_selected].id > 0)
-                    ? s_table_bezel_crt[s_table_selected] : s_table_bezel[s_table_selected];
-    float cav_cx = k_bezel_cav[s_table_selected][0];
-    float cav_cy = k_bezel_cav[s_table_selected][1];
-    float cav_h = k_bezel_cav[s_table_selected][2];
+    Texture2D bez;
+    float cav_cx, cav_cy, cav_h;
+    if (s_deus_skin_active) {
+        bez = s_deus_bezel;
+        cav_cx = k_deus_bezel_cav[0];
+        cav_cy = k_deus_bezel_cav[1];
+        cav_h = k_deus_bezel_cav[2];
+    } else {
+        bez = (settings.crt_tables != 0 && s_table_bezel_crt[s_table_selected].id > 0)
+              ? s_table_bezel_crt[s_table_selected] : s_table_bezel[s_table_selected];
+        cav_cx = k_bezel_cav[s_table_selected][0];
+        cav_cy = k_bezel_cav[s_table_selected][1];
+        cav_h = k_bezel_cav[s_table_selected][2];
+    }
     if (bez.id <= 0 || cav_h <= 1.0f || s_bezel_shine_shader.id <= 0) return;
     float s = (dest.height * TABLE_BEZEL_RATIO) / cav_h;
     float squeeze = dest.width / (dest.height * 0.615f);
@@ -1248,6 +1300,7 @@ void board_draw_table(const BoardAssets *ba, const GameState *g, const AnimState
         s_bezel_phase_stamp = cur_time;
     }
 
+    s_deus_skin_active = (settings.difficulty == DIFFICULTY_DEUS && s_deus_skin_ready) ? 1 : 0;
     s_table_selected = settings.table_design;
     if (s_table_selected < 0 || s_table_selected >= BOARD_TABLE_SLOTS) s_table_selected = 0;
 
@@ -1276,7 +1329,9 @@ void board_draw_table(const BoardAssets *ba, const GameState *g, const AnimState
     /* Castle table skin: the forged casing sits above the dimmed backdrop/ash and
        below every live element - text, counts, minis and cards draw over it, and the
        CRT fills/hairlines they'd otherwise sit in are gated off while it is active. */
-    if (board_table_skin_active() && ba->table_skins[s_table_selected].overlay.id > 0) {
+    if (s_deus_skin_active && ba->deus_skin.overlay.id > 0) {
+        DrawTexture(ba->deus_skin.overlay, 0, 0, WHITE);
+    } else if (board_table_skin_active() && ba->table_skins[s_table_selected].overlay.id > 0) {
         board_sync_crt_textures();
         const bool crt = (settings.crt_tables != 0 && s_table_overlay_crt[s_table_selected].id > 0);
         Texture2D overlay = crt ? s_table_overlay_crt[s_table_selected]
@@ -1510,6 +1565,7 @@ void board_draw_table(const BoardAssets *ba, const GameState *g, const AnimState
 }
 
 void board_draw_dealer_select(const BoardAssets *ba, const GameState *g, Vector2 vm) {
+    s_deus_skin_active = (settings.difficulty == DIFFICULTY_DEUS && s_deus_skin_ready) ? 1 : 0;
     DrawRectangle(0, 0, 1280, 720, (Color){ 0, 0, 0, 245 });
     draw_centered_text(font_title, "PICK A CARD TO DETERMINE DEALER (EARLIEST MONTH WINS)", 640.0f, 85.0f, 26.0f, 1.2f, COLOR_PHOSPHOR);
     Rectangle r[2] = { { 400, 180, 176, 286 }, { 704, 180, 176, 286 } };
